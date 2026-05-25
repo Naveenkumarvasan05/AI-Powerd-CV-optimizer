@@ -150,19 +150,37 @@ async function handleUpload() {
       body: formData,
     });
 
-    const data = await response.json();
+    const text = await response.text();
 
-    if (!data.success) {
-      throw new Error(data.message);
+    if (!text) {
+      throw new Error('Server returned empty response');
     }
 
+    const data = JSON.parse(text);
+
+    if (!data.success) {
+      throw new Error(data.message || 'Upload failed');
+    }
+
+    // Save extracted resume text
     state.resumeText = data.data.resumeText;
 
     // Show action buttons
     DOM.actionsSection.classList.add('active');
-    showToast('Resume text extracted successfully! Choose an action below.', 'success');
+
+    showToast(
+      'Resume text extracted successfully! Choose an action below.',
+      'success'
+    );
+
   } catch (error) {
-    showToast(error.message || 'Failed to upload resume. Please try again.', 'error');
+    console.error(error);
+
+    showToast(
+      error.message || 'Failed to upload resume. Please try again.',
+      'error'
+    );
+
   } finally {
     hideLoading();
   }
