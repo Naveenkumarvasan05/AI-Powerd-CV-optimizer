@@ -1,136 +1,210 @@
 /**
  * Gemini Service
- * Handles all interactions with the Google Gemini API for resume analysis,
+ * Handles Gemini API interactions for resume analysis,
  * job matching, and resume rewriting.
  */
 
-const { GoogleGenAI } = require('@google/genai');
+const { GoogleGenerativeAI } = require('@google/generative-ai');
 
-const ai = new GoogleGenAI({
-  apiKey: process.env.GEMINI_API_KEY,
-});
+// ==================== API KEY CHECK ====================
 
-const MODEL = 'gemini-2.5-flash';
+if (
+  !process.env.GEMINI_API_KEY ||
+  process.env.GEMINI_API_KEY.trim() === ''
+) {
+  console.error('\n❌ GEMINI_API_KEY is missing in .env file\n');
+  process.exit(1);
+}
 
-/**
- * Helper: sends a prompt to Gemini and parses the JSON response
- */
-async function callGemini(systemPrompt, userPrompt) {
+const genAI = new GoogleGenerativeAI(
+  process.env.GEMINI_API_KEY
+);
+
+// Use supported model
+const MODEL = 'gemini-2.5-flash-lite';
+
+// ==================== SAFE JSON PARSER ====================
+
+function safeParseJSON(text) {
+  if (!text || text.trim() === '') {
+    throw new Error('Gemini returned empty response.');
+  }
+
+  const cleanedText = text
+    .trim()
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/\s*```$/, '')
+    .trim();
+
   try {
-    const response = await ai.models.generateContent({
-      model: MODEL,
-      contents: userPrompt,
-      config: {
-        systemInstruction: systemPrompt,
-        temperature: 0.7,
-        responseMimeType: "application/json",
-      }
-    });
-
-    const content = response.text;
-    return JSON.parse(content);
+    return JSON.parse(cleanedText);
   } catch (error) {
-    if (error.message && error.message.includes('API key not valid')) {
-      throw new Error('Invalid Gemini API key. Please check your .env file.');
-    }
-    throw new Error(`AI analysis failed: ${error.message}`);
+    console.error('Raw Gemini response:\n', text);
+
+    throw new Error(
+      `Failed to parse Gemini response: ${error.message}`
+    );
   }
 }
 
-/**
- * Analyze a resume: content, skills, experience, ATS, and scoring
- */
-exports.analyzeResume = async (resumeText) => {
-  const systemPrompt = `You are an expert resume reviewer and ATS (Applicant Tracking System) specialist with deep knowledge of modern hiring practices.
+// ==================== GEMINI CALL ====================
 
-Analyze the provided resume thoroughly and return a JSON object with EXACTLY this structure:
+async function callGemini(systemPrompt, userPrompt) {
+  try {
+    const model = genAI.getGenerativeModel({
+      model: MODEL,
+      systemInstruction: systemPrompt,
+      generationConfig: {
+        temperature: 0.7,
+        responseMimeType: 'application/json',
+      },
+    });
+
+    const result = await model.generateContent(userPrompt);
+
+    const response = result.response;
+
+    const rawText = response.text();
+
+    return safeParseJSON(rawText);
+
+  } catch (error) {
+    console.error('Gemini Error:', error);
+
+    if (
+      error.message &&
+      error.message
+        .toLowerCase()
+        .includes('api key not valid')
+    ) {
+      throw new Error(
+        'Invalid Gemini API key. Check .env file.'
+      );
+    }
+
+    if (
+      error.message &&
+      error.message.toLowerCase().includes('quota')
+    ) {
+      throw new Error(
+        'Gemini API quota exceeded.'
+      );
+    }
+
+    throw new Error(
+      `AI analysis failed: ${error.message}`
+    );
+  }
+}
+
+// ==================== ANALYZE RESUME ====================
+
+exports.analyzeResume = async (resumeText) => {
+  const systemPrompt = `
+You are an ATS expert and resume reviewer.
+
+Analyze the resume and return ONLY valid JSON in this format:
+
 {
-  "overallScore": <number 0-100>,
+  "overallScore": 0,
   "scoreBreakdown": {
-    "content": <number 0-100>,
-    "skills": <number 0-100>,
-    "experience": <number 0-100>,
-    "atsCompatibility": <number 0-100>
+    "content": 0,
+    "skills": 0,
+    "experience": 0,
+    "atsCompatibility": 0
   },
-  "grammarIssues": [
-    { "original": "<problematic text>", "suggestion": "<corrected text>", "explanation": "<why>" }
-  ],
-  "weakSentences": [
-    { "original": "<weak sentence>", "improved": "<stronger version>", "reason": "<why it's weak>" }
-  ],
+  "grammarIssues": [],
+  "weakSentences": [],
   "missingActionVerbs": {
-    "examples": ["<sentences missing action verbs>"],
-    "suggestedVerbs": ["<list of strong action verbs to use>"]
+    "examples": [],
+    "suggestedVerbs": []
   },
   "atsOptimization": {
-    "issues": ["<list of ATS issues>"],
-    "recommendations": ["<list of ATS recommendations>"]
+    "issues": [],
+    "recommendations": []
   },
-  "missingKeywords": ["<important industry keywords not found in resume>"],
-  "finalSuggestions": ["<actionable high-level suggestions to improve the resume>"],
-  "overallFeedback": "<2-3 sentence summary of the resume quality>"
+  "missingKeywords": [],
+  "finalSuggestions": [],
+  "overallFeedback": ""
 }
+`;
 
-Evaluation criteria:
-- Content: clarity, impact, and strength of bullet points and descriptions
-- Skills: relevance, completeness, and organization of listed skills
-- Experience: depth of achievements, quantified results, career progression
-- ATS Compatibility: proper formatting, standard section headings, keyword density`;
+  const userPrompt = `
+Analyze this resume:
 
-  const userPrompt = `Please analyze this resume thoroughly:\n\n${resumeText}`;
+${resumeText}
+`;
 
   return await callGemini(systemPrompt, userPrompt);
 };
 
-/**
- * Match a resume against a job description
- */
-exports.matchJob = async (resumeText, jobDescription) => {
-  const systemPrompt = `You are an expert recruiter and ATS specialist. Compare the resume against the job description and return a JSON object with EXACTLY this structure:
+// ==================== MATCH JOB ====================
+
+exports.matchJob = async (
+  resumeText,
+  jobDescription
+) => {
+  const systemPrompt = `
+You are an ATS specialist.
+
+Compare resume and JD.
+
+Return ONLY JSON:
+
 {
-  "matchPercentage": <number 0-100>,
-  "missingKeywords": ["<important keywords in JD but missing from resume>"],
-  "skillsGap": ["<critical skills required but missing or weak in the resume>"],
-  "suggestions": [
-    { "area": "<area to improve>", "suggestion": "<specific improvement>" }
-  ]
-}`;
+  "matchPercentage": 0,
+  "missingKeywords": [],
+  "skillsGap": [],
+  "suggestions": []
+}
+`;
 
-  const userPrompt = `RESUME:\n${resumeText}\n\nJOB DESCRIPTION:\n${jobDescription}`;
+  const userPrompt = `
+RESUME:
+${resumeText}
 
-  return await callGemini(systemPrompt, userPrompt);
+JOB DESCRIPTION:
+${jobDescription}
+`;
+
+  return await callGemini(
+    systemPrompt,
+    userPrompt
+  );
 };
 
-/**
- * Fully rewrite a resume for ATS optimization
- */
-exports.rewriteResume = async (resumeText, jobDescription) => {
-  const jobContext = jobDescription
-    ? `\n\nOptimize it specifically for this job description:\n${jobDescription}`
-    : '';
+// ==================== REWRITE RESUME ====================
 
-  const systemPrompt = `You are a professional resume writer. Rewrite the following resume into a highly professional, ATS-friendly format.
+exports.rewriteResume = async (
+  resumeText,
+  jobDescription
+) => {
+  const systemPrompt = `
+You are a professional resume writer.
 
-Return a JSON object with EXACTLY this structure:
+Rewrite the resume professionally.
+
+Return ONLY JSON:
+
 {
-  "rewrittenResume": "<the full rewritten resume in clean, formatted plain text with clear section headers>",
-  "changesSummary": [
-    { "section": "<section name>", "change": "<what was improved>" }
-  ],
-  "keyImprovements": ["<list of key improvements made>"],
-  "tips": ["<additional tips for the candidate>"]
+  "rewrittenResume": "",
+  "changesSummary": [],
+  "keyImprovements": [],
+  "tips": []
 }
+`;
 
-Rules:
-- Use strong action verbs
-- Make bullet points impactful
-- Keep it concise and powerful
-- Improve clarity and readability
-- Ensure ATS-friendly formatting (no tables, no graphics references)`;
+  const userPrompt = `
+Resume:
+${resumeText}
 
-  const userPrompt = `Please rewrite this resume to be ATS-optimized and professional:
+Job Description:
+${jobDescription || 'Not provided'}
+`;
 
-${resumeText}${jobContext}`;
-
-  return await callGemini(systemPrompt, userPrompt);
+  return await callGemini(
+    systemPrompt,
+    userPrompt
+  );
 };
