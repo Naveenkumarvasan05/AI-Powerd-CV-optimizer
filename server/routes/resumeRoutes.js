@@ -8,6 +8,7 @@ const router = express.Router();
 const multer = require('multer');
 const path = require('path');
 const resumeController = require('../controllers/resumeController');
+const { protect, optionalAuth } = require('../middleware/authMiddleware');
 
 // --- Multer Configuration ---
 const storage = multer.diskStorage({
@@ -42,16 +43,19 @@ const upload = multer({
 
 // --- Route Definitions ---
 
+// Get User's Resume History
+router.get('/history', protect, resumeController.getHistory);
+
 // Upload and extract text from resume
-router.post('/upload-resume', upload.single('resume'), resumeController.uploadResume);
+router.post('/upload-resume', optionalAuth, upload.single('resume'), resumeController.uploadResume);
 
-// Analyze resume content with AI
-router.post('/analyze-resume', resumeController.analyzeResume);
+// API Route: Analyze resume text
+router.post('/analyze-resume', optionalAuth, resumeController.analyzeResume);
 
-// Match resume against a job description
-router.post('/match-job', resumeController.matchJob);
+// API Route: Match job description
+router.post('/match-job', optionalAuth, resumeController.matchJob);
 
-// Fully rewrite the resume with AI
-router.post('/rewrite-resume', resumeController.rewriteResume);
+// API Route: Rewrite resume
+router.post('/rewrite-resume', optionalAuth, resumeController.rewriteResume);
 
 module.exports = router;

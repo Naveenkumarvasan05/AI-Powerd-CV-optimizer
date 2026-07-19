@@ -21,7 +21,7 @@ const genAI = new GoogleGenerativeAI(
 );
 
 // Use supported model
-const MODEL = 'gemini-2.5-flash-lite';
+const MODEL = 'gemini-2.5-flash';
 
 // ==================== SAFE JSON PARSER ====================
 
@@ -188,10 +188,10 @@ Rewrite the resume professionally.
 Return ONLY JSON:
 
 {
-  "rewrittenResume": "",
-  "changesSummary": [],
-  "keyImprovements": [],
-  "tips": []
+  "rewrittenResume": "The entire rewritten resume in Markdown format as a single string. DO NOT use nested objects here.",
+  "changesSummary": ["Array of short strings"],
+  "keyImprovements": ["Array of short strings"],
+  "tips": ["Array of short strings"]
 }
 `;
 
