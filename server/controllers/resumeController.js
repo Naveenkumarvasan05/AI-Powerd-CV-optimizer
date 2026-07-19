@@ -5,6 +5,7 @@
 
 const fileService = require('../services/fileService');
 const geminiService = require('../services/geminiService');
+const Resume = require('../models/Resume');
 
 /**
  * POST /api/upload-resume
@@ -29,14 +30,40 @@ exports.uploadResume = async (req, res, next) => {
       });
     }
 
+    // Save to database only if user is logged in
+    let newResume = null;
+    if (req.user) {
+      newResume = await Resume.create({
+        user: req.user._id,
+        originalText: extractedText
+      });
+    }
+
     res.json({
       success: true,
       message: 'Resume uploaded and text extracted successfully.',
       data: {
+        resumeId: newResume ? newResume._id : null,
         filename: req.file.originalname,
         size: req.file.size,
         resumeText: extractedText,
       },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * GET /api/history
+ * Fetch resume history for logged in user
+ */
+exports.getHistory = async (req, res, next) => {
+  try {
+    const history = await Resume.find({ user: req.user._id }).sort({ createdAt: -1 });
+    res.json({
+      success: true,
+      data: history
     });
   } catch (error) {
     next(error);
@@ -49,7 +76,7 @@ exports.uploadResume = async (req, res, next) => {
  */
 exports.analyzeResume = async (req, res, next) => {
   try {
-    const { resumeText } = req.body;
+    const { resumeId, resumeText } = req.body;
 
     if (!resumeText || resumeText.trim().length === 0) {
       return res.status(400).json({
@@ -59,6 +86,10 @@ exports.analyzeResume = async (req, res, next) => {
     }
 
     const analysis = await geminiService.analyzeResume(resumeText);
+    
+    if (resumeId) {
+      await Resume.findByIdAndUpdate(resumeId, { analysis });
+    }
 
     res.json({
       success: true,
@@ -76,7 +107,7 @@ exports.analyzeResume = async (req, res, next) => {
  */
 exports.matchJob = async (req, res, next) => {
   try {
-    const { resumeText, jobDescription } = req.body;
+    const { resumeId, resumeText, jobDescription } = req.body;
 
     if (!resumeText || resumeText.trim().length === 0) {
       return res.status(400).json({
@@ -94,6 +125,10 @@ exports.matchJob = async (req, res, next) => {
 
     const matchResult = await geminiService.matchJob(resumeText, jobDescription);
 
+    if (resumeId) {
+      await Resume.findByIdAndUpdate(resumeId, { jobDescription, jobMatchResult: matchResult });
+    }
+
     res.json({
       success: true,
       message: 'Job matching analysis complete.',
@@ -110,7 +145,7 @@ exports.matchJob = async (req, res, next) => {
  */
 exports.rewriteResume = async (req, res, next) => {
   try {
-    const { resumeText, jobDescription } = req.body;
+    const { resumeId, resumeText, jobDescription } = req.body;
 
     if (!resumeText || resumeText.trim().length === 0) {
       return res.status(400).json({
@@ -120,6 +155,10 @@ exports.rewriteResume = async (req, res, next) => {
     }
 
     const rewritten = await geminiService.rewriteResume(resumeText, jobDescription);
+
+    if (resumeId) {
+      await Resume.findByIdAndUpdate(resumeId, { rewrittenResume: rewritten });
+    }
 
     res.json({
       success: true,
