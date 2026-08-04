@@ -9,15 +9,17 @@ const AuthSplash = () => {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (user || guestMode) {
+    if (user) {
       navigate('/upload');
     }
-  }, [user, guestMode, navigate]);
+  }, [user, navigate]);
 
   const handleGoogleSuccess = async (credentialResponse) => {
     const res = await loginWithGoogle(credentialResponse);
     if (res?.success) {
       navigate('/upload');
+    } else {
+      alert(`Login error: ${res?.message || 'Server rejected login. Ensure backend is running!'}`);
     }
   };
 

@@ -10,8 +10,9 @@ const Navbar = () => {
   return (
     <nav style={{ padding: '1.5rem', background: 'rgba(15, 23, 42, 0.8)', backdropFilter: 'blur(10px)', borderBottom: '1px solid var(--border-color)' }}>
       <div className="container" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <Link to="/" className="text-gradient" style={{ fontSize: '1.5rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-          <FileText /> SNK CV Optimizer
+        <Link to="/" className="text-gradient" style={{ fontSize: '1.5rem', fontWeight: 'bold', display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+          <img src="/snk-favicon.jpg" alt="SNK Logo" style={{ width: '32px', height: '32px', borderRadius: '8px', boxShadow: '0 0 12px rgba(99, 102, 241, 0.6)' }} />
+          <span>SNK CV Optimizer</span>
         </Link>
         
         <div style={{ display: 'flex', gap: '1rem', alignItems: 'center' }}>
@@ -36,9 +37,13 @@ const Navbar = () => {
             </>
           ) : (
             <>
-              <Link to="/" className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.9rem' }}>
+              <button 
+                onClick={() => { logout(); navigate('/'); }} 
+                className="btn btn-primary" 
+                style={{ padding: '0.5rem 1rem', fontSize: '0.9rem', border: 'none', cursor: 'pointer' }}
+              >
                 Login
-              </Link>
+              </button>
             </>
           )}
         </div>

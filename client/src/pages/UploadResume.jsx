@@ -289,32 +289,74 @@ const UploadResume = () => {
                 </div>
               ) : analysis ? (
                 <div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', marginBottom: '2rem', paddingBottom: '1.5rem', borderBottom: '1px solid var(--border-color)' }}>
-                    <div style={{ width: '100px', height: '100px', borderRadius: '50%', background: 'conic-gradient(var(--accent-primary) '+analysis.atsScore+'%, var(--bg-primary) 0)', display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
-                      <div style={{ position: 'absolute', width: '85px', height: '85px', background: 'var(--bg-secondary)', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '1.5rem', fontWeight: 'bold' }}>
-                        {analysis.atsScore}%
-                      </div>
-                    </div>
-                    <div>
-                      <h3 style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>ATS Match Score</h3>
-                      <p style={{ color: 'var(--text-secondary)' }}>Based on general resume best practices</p>
-                    </div>
-                  </div>
-                  
-                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '2rem' }}>
-                    <div>
-                      <h4 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#ef4444', marginBottom: '1rem' }}><AlertTriangle size={18} /> Weak Sentences</h4>
-                      <ul style={{ listStylePosition: 'inside', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                        {analysis.weakSentences?.map((s, i) => <li key={i}>{s}</li>) || <li>None found!</li>}
-                      </ul>
-                    </div>
-                    <div>
-                      <h4 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#f59e0b', marginBottom: '1rem' }}><FileText size={18} /> Grammar Issues</h4>
-                      <ul style={{ listStylePosition: 'inside', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
-                        {analysis.grammarIssues?.map((s, i) => <li key={i}>{s}</li>) || <li>None found!</li>}
-                      </ul>
-                    </div>
-                  </div>
+                  {(() => {
+                    const score = analysis.overallScore || analysis.atsScore || analysis.score || 0;
+                    return (
+                      <>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '2rem', marginBottom: '2rem', paddingBottom: '1.5rem', borderBottom: '1px solid var(--border-color)', flexWrap: 'wrap' }}>
+                          <div style={{ width: '120px', height: '120px', borderRadius: '50%', background: `conic-gradient(var(--accent-primary) ${score}%, var(--bg-primary) 0)`, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative', flexShrink: 0 }}>
+                            <div style={{ position: 'absolute', width: '102px', height: '102px', background: 'var(--bg-secondary)', borderRadius: '50%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+                              <span style={{ fontSize: '1.6rem', fontWeight: 'bold', color: score >= 75 ? '#4ade80' : score >= 50 ? '#facc15' : '#ef4444' }}>{score}</span>
+                              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>OUT OF 100</span>
+                            </div>
+                          </div>
+                          <div style={{ flex: 1, minWidth: '220px' }}>
+                            <h3 style={{ fontSize: '1.6rem', marginBottom: '0.5rem' }}>ATS Match Score</h3>
+                            <p style={{ color: 'var(--text-secondary)', lineHeight: '1.5', marginBottom: '1rem' }}>
+                              {analysis.overallFeedback || 'Based on standard Applicant Tracking System (ATS) optimization algorithms and formatting rules.'}
+                            </p>
+                            {analysis.scoreBreakdown && (
+                              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: '0.8rem', background: 'rgba(255,255,255,0.03)', padding: '0.8rem', borderRadius: '8px', border: '1px solid rgba(255,255,255,0.05)' }}>
+                                <div><span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block' }}>Content</span><strong>{analysis.scoreBreakdown.content || 0}%</strong></div>
+                                <div><span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block' }}>Skills</span><strong>{analysis.scoreBreakdown.skills || 0}%</strong></div>
+                                <div><span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block' }}>Experience</span><strong>{analysis.scoreBreakdown.experience || 0}%</strong></div>
+                                <div><span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', display: 'block' }}>ATS Compat</span><strong>{analysis.scoreBreakdown.atsCompatibility || 0}%</strong></div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+
+                        {analysis.atsOptimization && (analysis.atsOptimization.issues?.length > 0 || analysis.atsOptimization.recommendations?.length > 0) && (
+                          <div style={{ marginBottom: '2rem', paddingBottom: '1.5rem', borderBottom: '1px solid var(--border-color)' }}>
+                            <h4 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#6366f1', marginBottom: '1rem', fontSize: '1.1rem' }}><CheckCircle size={20} /> ATS Formatting & Optimization</h4>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1.5rem' }}>
+                              {analysis.atsOptimization.issues?.length > 0 && (
+                                <div style={{ background: 'rgba(239, 68, 68, 0.05)', padding: '1rem', borderRadius: '8px', border: '1px solid rgba(239, 68, 68, 0.2)' }}>
+                                  <strong style={{ color: '#ef4444', display: 'block', marginBottom: '0.5rem' }}>Detected Issues:</strong>
+                                  <ul style={{ listStylePosition: 'inside', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.4rem', margin: 0 }}>
+                                    {analysis.atsOptimization.issues.map((issue, idx) => <li key={idx} style={{ fontSize: '0.9rem' }}>{issue}</li>)}
+                                  </ul>
+                                </div>
+                              )}
+                              {analysis.atsOptimization.recommendations?.length > 0 && (
+                                <div style={{ background: 'rgba(16, 185, 129, 0.05)', padding: '1rem', borderRadius: '8px', border: '1px solid rgba(16, 185, 129, 0.2)' }}>
+                                  <strong style={{ color: '#10b981', display: 'block', marginBottom: '0.5rem' }}>Recommendations:</strong>
+                                  <ul style={{ listStylePosition: 'inside', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.4rem', margin: 0 }}>
+                                    {analysis.atsOptimization.recommendations.map((rec, idx) => <li key={idx} style={{ fontSize: '0.9rem' }}>{rec}</li>)}
+                                  </ul>
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                        
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '2rem' }}>
+                          <div>
+                            <h4 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#ef4444', marginBottom: '1rem' }}><AlertTriangle size={18} /> Weak Sentences</h4>
+                            <ul style={{ listStylePosition: 'inside', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                              {analysis.weakSentences?.length ? analysis.weakSentences.map((s, i) => <li key={i} style={{ fontSize: '0.9rem', lineHeight: '1.4' }}>{s}</li>) : <li style={{ color: '#10b981' }}>None found! Well done.</li>}
+                            </ul>
+                          </div>
+                          <div>
+                            <h4 style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#f59e0b', marginBottom: '1rem' }}><FileText size={18} /> Grammar & Phrasing Issues</h4>
+                            <ul style={{ listStylePosition: 'inside', color: 'var(--text-secondary)', display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
+                              {analysis.grammarIssues?.length ? analysis.grammarIssues.map((s, i) => <li key={i} style={{ fontSize: '0.9rem', lineHeight: '1.4' }}>{s}</li>) : <li style={{ color: '#10b981' }}>No obvious grammar issues found!</li>}
+                            </ul>
+                          </div>
+                        </div>
+                      </>
+                    );
+                  })()}
                 </div>
               ) : null}
             </div>

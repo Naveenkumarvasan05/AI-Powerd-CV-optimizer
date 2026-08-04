@@ -1,7 +1,7 @@
 const User = require('../models/User');
 const jwt = require('jsonwebtoken');
 const { OAuth2Client } = require('google-auth-library');
-const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID || '716519888264-7iakag820s3shohgie4qi1tnonk63i18.apps.googleusercontent.com');
 
 // Generate JWT
 const generateToken = (id) => {
@@ -19,9 +19,10 @@ const generateToken = (id) => {
 exports.googleLogin = async (req, res) => {
   try {
     const { token } = req.body;
+    const clientId = process.env.GOOGLE_CLIENT_ID || '716519888264-7iakag820s3shohgie4qi1tnonk63i18.apps.googleusercontent.com';
     const ticket = await client.verifyIdToken({
       idToken: token,
-      audience: process.env.GOOGLE_CLIENT_ID,
+      audience: clientId,
     });
     const { name, email, picture } = ticket.getPayload();
 
@@ -47,6 +48,6 @@ exports.googleLogin = async (req, res) => {
     });
   } catch (error) {
     console.error("Google Auth Error:", error);
-    res.status(401).json({ success: false, message: 'Google authentication failed' });
+    res.status(401).json({ success: false, message: `Google authentication failed: ${error.message}` });
   }
 };
